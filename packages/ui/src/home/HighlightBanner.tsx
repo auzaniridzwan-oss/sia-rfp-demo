@@ -60,8 +60,9 @@ function HighlightSlot({ placementId }: { placementId: string }) {
       <div className={`min-h-0 overflow-hidden transition-[padding] duration-700 ${hasBanner ? 'py-5' : 'py-0'}`}>
         <div className={`relative outline outline-[3px] outline-transparent ${animating ? 'animate-sia-rise motion-reduce:animate-none' : ''}`}>
           <div className={`relative ${animating ? 'animate-sia-glow motion-reduce:animate-none' : ''}`}>
-            {/* Braze inserts the banner (an iframe) here, sized to this box. */}
-            <div id={placementId} ref={ref} className="h-[520px] w-full sm:h-[460px] lg:h-[480px]" />
+            {/* Braze inserts the banner here as an iframe; Web SDK 6.13 sets the iframe's height to
+                the banner's content, so the slot follows it instead of forcing a fixed box. */}
+            <div id={placementId} ref={ref} className="w-full [&>iframe]:block [&>iframe]:w-full" />
             {animating && (
               <span key={shimmerKey} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
                 <span className="absolute inset-y-0 -left-1/2 w-[200%] animate-sia-shimmer bg-[linear-gradient(100deg,transparent_35%,rgba(255,255,255,0.45)_50%,transparent_65%)] motion-reduce:hidden" />

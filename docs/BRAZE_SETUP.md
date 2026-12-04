@@ -36,7 +36,7 @@ What the seed does **not** reset: Scoot bookings Zara makes during a rehearsal s
 
 | `ux_highlight_1` | SQ | Personalisation slot **above "Featured for you"**. The div `<div id="ux_highlight_1">` stays hidden until Braze delivers a banner for this placement, then expands with a rise, an orange glow pulse and a shimmer, and scrolls into view |
 
-Design hero Banners at roughly 1200×420. The `ux_highlight_1` box is full width and 480px tall on desktop (460px on tablet, 520px on phones); Braze renders the banner to fill it.
+Design hero Banners at roughly 1200×420. The `ux_highlight_1` slot is full width, and its height follows the banner: Web SDK 6.13 sizes the banner iframe to its content. Design the banner responsively (width 100%).
 
 **How banners refresh (Web SDK 6.13):** Braze doesn't push banners. The site requests every placement in one call and reuses the cached result for the rest of the session. Within a session it refreshes:
 - about 2 seconds after page load (only once per 30-minute session)
