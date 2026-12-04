@@ -3,6 +3,7 @@ import type { WebEntity } from '../entity';
 import type { Logger } from '../logger';
 import type { Storage } from '../storage';
 import { ALIAS_LABELS, SDK_ATTRIBUTES, type SdkAttributeKey } from './attributes';
+import { BannerRefresher } from './banners';
 import { validateEvent, type EventProps, type SdkEventName } from './events';
 
 type Sdk = typeof BrazeSdk;
@@ -15,7 +16,14 @@ export interface BrazeClientConfig {
   logger: Logger;
   /** Verbose Braze SDK console logging. */
   sdkLogging?: boolean;
+  /** Banner placement IDs used on this site (refreshed together, max 10). */
+  bannerPlacements?: string[];
 }
+
+/** Events after which Braze audiences may change, so banners are refreshed a few seconds later. */
+const BANNER_REFRESH_EVENTS = new Set<string>(['sia_searched_flight', 'sia_booking_confirmed', 'sia_registration_completed', 'sia_upgrade_requested', 'sia_checkin_completed']);
+/** Server writes (consent, booking, presenter) that can change banner eligibility. */
+const BANNER_REFRESH_REST = /^(consent|booking|presenter)/;
 
 /** One line in the debug overlay's live activity stream. */
 export interface SdkActivity {
@@ -58,8 +66,14 @@ export class BrazeClient {
   private activity: SdkActivity[] = [];
   private seq = 0;
 
+  /** Shared Banner refresher for every placement on the site. */
+  readonly banners: BannerRefresher;
+
   constructor(private readonly config: BrazeClientConfig) {
     this.entity = config.entity;
+    this.banners = new BannerRefresher(config.bannerPlacements ?? [], config.storage, (name, status, payload, detail) =>
+      this.emit({ kind: 'message', name, status, payload, detail }),
+    );
   }
 
   /** Initialise once; safe to call repeatedly (React StrictMode double-mounts). */
@@ -89,10 +103,13 @@ export class BrazeClient {
         this.emit({ kind: 'message', name: `in-app message (${msg.constructor?.name ?? 'IAM'})`, status: 'sent', payload: { header: msg.header, message: msg.message?.slice(0, 200), extras: msg.extras } });
       });
 
+      // Banners: subscribe before the first refresh (Braze docs), then refresh once.
+      this.banners.attach(sdk);
       const restored = storage.get<string>(STORAGE_EXTERNAL_ID);
       if (restored) sdk.changeUser(restored);
       sdk.openSession();
       if (!restored) this.ensureAnonymousAlias(sdk);
+      this.banners.initialRefresh();
 
       this.emit({ kind: 'init', name: 'initialize', status: 'sent', payload: { entity: this.entity, baseUrl, restoredUser: restored ?? null } });
       logger.info('braze', `SDK ready (${this.entity})`, { restoredUser: restored ?? null });
@@ -184,6 +201,7 @@ export class BrazeClient {
     const sdk = this.requireSdk(name);
     if (!sdk) return false;
     const ok = sdk.logCustomEvent(name, result.props);
+    if (ok && BANNER_REFRESH_EVENTS.has(name)) this.banners.schedule(name);
     if (!this.externalId) this.config.storage.set(STORAGE_ANON_ACTIVITY, true);
     this.emit({ kind: 'event', name, status: ok ? 'sent' : 'failed', payload: result.props });
     return ok;
@@ -236,6 +254,7 @@ export class BrazeClient {
 
   /** Forget the user on this browser (demo reset). Does not delete the Braze profile. */
   reset() {
+    this.banners.detach();
     this.sdk?.wipeData();
     this.config.storage.remove(STORAGE_EXTERNAL_ID);
     this.config.storage.remove(STORAGE_ANON_ALIAS);
@@ -258,6 +277,7 @@ export class BrazeClient {
    */
   noteRest(name: string, status: SdkActivity['status'], payload?: unknown, detail?: string) {
     this.emit({ kind: 'rest', name, status, payload, detail });
+    if (status === 'sent' && BANNER_REFRESH_REST.test(name)) this.banners.schedule(name.split(':')[0]!);
   }
 
   getActivity(): readonly SdkActivity[] {

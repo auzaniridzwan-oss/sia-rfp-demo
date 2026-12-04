@@ -274,51 +274,70 @@ function MessagingTab() {
   const activity = useSdkActivity();
   const [cards, setCards] = useState<BrazeSdk.Card[]>([]);
   const [banners, setBanners] = useState<Record<string, BrazeSdk.Banner | null>>({});
+  const [, tick] = useState(0);
 
   useEffect(() => {
     const sdk = braze.raw;
     if (!ready || !sdk) return;
     setCards(sdk.getCachedContentCards()?.cards ?? []);
-    setBanners(sdk.getAllBanners() ?? {});
     const a = sdk.subscribeToContentCardsUpdates((cc) => setCards(cc.cards));
-    const b = sdk.subscribeToBannersUpdates((all) => setBanners({ ...all }));
+    const off = braze.banners.subscribe((snap) => setBanners({ ...snap }));
+    const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => {
       if (a) sdk.removeSubscription(a);
-      if (b) sdk.removeSubscription(b);
+      off();
+      clearInterval(t);
     };
   }, [braze, ready]);
 
-  const iams = activity.filter((x) => x.kind === 'message');
-  const refresh = () => {
-    braze.raw?.requestContentCardsRefresh();
-    braze.raw?.requestBannersRefresh(Object.keys(banners).length ? Object.keys(banners) : ['sq_home_hero', 'tr_home_hero']);
-  };
+  const iams = activity.filter((x) => x.kind === 'message' && x.name.startsWith('in-app'));
+  const bannerLog = activity.filter((x) => x.kind === 'message' && x.name.startsWith('banner')).slice(-5).reverse();
+  const st = braze.banners.state();
   return (
     <div className="space-y-4">
-      <button onClick={refresh} className="rounded bg-slate-700 px-2 py-1 text-white hover:bg-slate-600">
-        Refresh cards and banners
-      </button>
+      <section>
+        <p className="text-slate-400">Banners</p>
+        <dl>
+          <Row k="placements" v={st.placements.join(', ') || 'none'} />
+          <Row k="refresh tokens" v={`${st.tokens} / 5${st.nextTokenInMs ? ` · next in ${Math.ceil(st.nextTokenInMs / 1000)}s` : ''}`} />
+          <Row k="last refresh" v={st.lastRefreshAt ? new Date(st.lastRefreshAt).toLocaleTimeString() : null} />
+          {st.pending.length > 0 && <Row k="scheduled" v={st.pending.join(', ')} />}
+          {st.placements.map((p) => {
+            const b = banners[p];
+            return <Row key={p} k={p} v={b ? (b.isControl ? 'control group (hidden)' : `showing ${b.id}`) : 'no banner'} />;
+          })}
+        </dl>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            onClick={() => braze.banners.refresh('manual (debug panel)')}
+            disabled={st.tokens < 1}
+            className="rounded bg-slate-700 px-2 py-1 text-white hover:bg-slate-600 disabled:opacity-40"
+          >
+            Refresh banners now
+          </button>
+          <button onClick={() => braze.raw?.requestContentCardsRefresh()} className="rounded bg-slate-700 px-2 py-1 text-white hover:bg-slate-600">
+            Refresh content cards
+          </button>
+        </div>
+        {bannerLog.map((m) => (
+          <p key={m.id} className="mt-1 text-[12px] text-slate-400">
+            {new Date(m.ts).toLocaleTimeString()} {m.name} <span className={STATUS_STYLE[m.status]}>{m.status}</span> {m.detail ?? ''}
+          </p>
+        ))}
+      </section>
       <section>
         <p className="text-slate-400">Content Cards ({cards.length})</p>
         {cards.length === 0 && <p className="text-slate-500">None for this user.</p>}
         <ul className="space-y-1">
           {cards.map((c) => {
-            const x = c as unknown as { id?: string; title?: string; extras?: Record<string, string>; pinned?: boolean };
+            const x = c as unknown as { id?: string; title?: string; extras?: Record<string, string> };
             return (
               <li key={x.id} className="rounded border border-slate-800 px-2 py-1">
-                <span className="text-white">{x.title || '(no title)'}</span>{' '}
-                <span className="text-slate-500">{JSON.stringify(x.extras ?? {})}</span>
+                <span className="text-white">{x.title || '(no title)'}</span> <span className="text-slate-500">{JSON.stringify(x.extras ?? {})}</span>
               </li>
             );
           })}
         </ul>
-      </section>
-      <section>
-        <p className="text-slate-400">Banners</p>
-        {Object.keys(banners).length === 0 && <p className="text-slate-500">No banner placements returned.</p>}
-        {Object.entries(banners).map(([placement, b]) => (
-          <Row key={placement} k={placement} v={b ? (b.isControl ? 'control group' : `banner ${b.id}`) : 'none'} />
-        ))}
       </section>
       <section>
         <p className="text-slate-400">In-app messages this session ({iams.length})</p>

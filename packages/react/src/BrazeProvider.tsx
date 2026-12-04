@@ -7,6 +7,8 @@ export interface BrazeProviderConfig {
   apiKey: string;
   baseUrl: string;
   sdkLogging?: boolean;
+  /** Banner placement IDs on this site; refreshed together by one shared refresher. */
+  bannerPlacements?: string[];
 }
 
 /**
@@ -19,6 +21,8 @@ export function BrazeProvider({ config, children }: { config: BrazeProviderConfi
     const storage = createStorage(config.entity);
     const braze = new BrazeClient({ ...config, logger, storage });
     const booking = createBookingStore(config.entity);
+    // Dev builds only: expose services for console debugging (e.g. simulating a banner).
+    if (import.meta.env?.DEV) (window as unknown as { __sia?: unknown }).__sia = { logger, storage, braze, booking };
     return { logger, storage, braze, booking };
     // Config is static per site; never re-create the SDK client.
     // eslint-disable-next-line react-hooks/exhaustive-deps

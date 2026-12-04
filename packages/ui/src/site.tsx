@@ -28,6 +28,8 @@ export interface SiteConfig {
   logo: { src: string; alt: string };
   nav: { label: string; to: string }[];
   hero: { bannerPlacement: string; slides: HeroSlide[] };
+  /** Optional Braze Banner slot above the promo row; the placement ID is also the div id. */
+  highlight?: { placementId: string };
   promo: { placement: string; heading: string; fallback: PromoCard[] };
   /** Cabins offered in the search widget, in display order. */
   cabins: { value: CabinClass; label: string }[];
@@ -39,6 +41,9 @@ export interface SiteConfig {
   footer: { columns: { title: string; links: string[] }[]; legal: string };
   loyaltyName: string;
 }
+
+/** Every Braze Banner placement a site renders (refreshed together, max 10). */
+export const bannerPlacements = (site: SiteConfig) => [site.hero.bannerPlacement, ...(site.highlight ? [site.highlight.placementId] : [])];
 
 const SiteContext = createContext<SiteConfig | null>(null);
 

@@ -22,6 +22,7 @@ export const site: SiteConfig = {
       { title: 'A great way to fly', subtitle: 'Bangkok is just a short hop away, with seven flights a day.', destination: 'BKK' },
     ],
   },
+  highlight: { placementId: 'ux_highlight_1' },
   promo: {
     placement: 'home_row',
     heading: 'Featured for you',

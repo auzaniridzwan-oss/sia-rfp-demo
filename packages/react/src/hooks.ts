@@ -99,29 +99,49 @@ export function useContentCards(placement: string) {
 }
 
 /**
- * Render a Braze Banner placement into the returned ref. `hasBanner` is false until a
- * banner arrives, so callers can show their static fallback (hero carousel) meanwhile.
+ * Render a Braze Banner placement into the returned ref. Uses the client's shared
+ * refresher (one subscription, one token budget for all placements). `bannerKey` changes
+ * whenever a different banner arrives, so callers can animate the reveal. Control-group
+ * banners are still inserted (Braze counts the impression) but reported as not visible.
  */
 export function useBanner<T extends HTMLElement = HTMLDivElement>(placementId: string) {
   const { braze, ready } = useSia();
   const ref = useRef<T>(null);
-  const [hasBanner, setHasBanner] = useState(false);
+  const [state, setState] = useState<{ visible: boolean; bannerKey: string | null; isControl: boolean }>({ visible: false, bannerKey: null, isControl: false });
   useEffect(() => {
     const sdk = braze.raw;
     if (!ready || !sdk) return;
-    const render = () => {
-      const banner = sdk.getBanner(placementId);
-      const show = Boolean(banner && !banner.isControl && ref.current);
-      if (show && ref.current) sdk.insertBanner(banner, ref.current);
-      setHasBanner(show);
-    };
-    const sub = sdk.subscribeToBannersUpdates(render);
-    sdk.requestBannersRefresh([placementId]);
-    return () => {
-      if (sub) sdk.removeSubscription(sub);
-    };
+    let shownId: string | null = null;
+    return braze.banners.subscribe(() => {
+      const banner = braze.banners.getBanner(placementId);
+      if (!banner) {
+        shownId = null;
+        if (ref.current) ref.current.innerHTML = '';
+        setState({ visible: false, bannerKey: null, isControl: false });
+        return;
+      }
+      if (banner.id !== shownId && ref.current) {
+        sdk.insertBanner(banner, ref.current);
+        shownId = banner.id;
+      }
+      setState({ visible: !banner.isControl, bannerKey: banner.id, isControl: banner.isControl });
+    });
   }, [braze, ready, placementId]);
-  return { ref, hasBanner };
+  return { ref, hasBanner: state.visible, bannerKey: state.bannerKey, isControl: state.isControl };
+}
+
+/** Refresh banners when this page mounts or the tab regains focus (only if stale). */
+export function useBannerAutoRefresh(reason: string) {
+  const { braze, ready } = useSia();
+  useEffect(() => {
+    if (!ready) return;
+    braze.banners.scheduleIfStale(reason);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') braze.banners.scheduleIfStale('tab focus');
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [braze, ready, reason]);
 }
 
 /** Live Braze profile via the REST export proxy (debug overlay). */

@@ -34,7 +34,16 @@ What the seed does **not** reset: Scoot bookings Zara makes during a rehearsal s
 | `sq_home_hero` | SQ | Home hero (replaces the carousel when a Banner is live) |
 | `tr_home_hero` | Scoot | Home hero |
 
-Design the Banner at roughly 1200×420, with the headline on the left. Once a Banner campaign targets a user, the site swaps it in on the next page load.
+| `ux_highlight_1` | SQ | Personalisation slot **above "Featured for you"**. The div `<div id="ux_highlight_1">` stays hidden until Braze delivers a banner for this placement, then expands with a rise, an orange glow pulse and a shimmer, and scrolls into view |
+
+Design hero Banners at roughly 1200×420. The `ux_highlight_1` box is full width and 480px tall on desktop (460px on tablet, 520px on phones); Braze renders the banner to fill it.
+
+**How banners refresh (Web SDK 6.13):** Braze doesn't push banners. The site requests every placement in one call and reuses the cached result for the rest of the session. Within a session it refreshes:
+- about 2 seconds after page load (only once per 30-minute session)
+- 5 seconds after a search, booking, registration, upgrade, check-in, consent save, booking write or presenter action
+- when you return to the homepage or the browser tab (if the last refresh was over a minute ago)
+
+Braze allows **5 refreshes per session, plus 1 every 3 minutes**. The site tracks this budget and spaces refreshes at least 20 seconds apart. The Braze panel's Messaging tab shows the tokens left, each placement's state, and a **Refresh banners now** button. After a Canvas Banner step or a segment change, allow a few seconds for Braze to process before refreshing.
 
 ### 2.2 Content Cards (home promo row)
 Create Content Card campaigns targeting the **SQ web** or **Scoot web** app, with these key-value pairs:

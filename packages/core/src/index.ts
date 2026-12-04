@@ -7,6 +7,7 @@ export * from './braze/identity';
 export * from './braze/events';
 export * from './braze/attributes';
 export * from './braze/client';
+export * from './braze/banners';
 export * from './booking/types';
 export * from './booking/fares';
 export * from './booking/rules';

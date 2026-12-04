@@ -206,6 +206,9 @@ importers:
       react:
         specifier: ^18.3.1
         version: 18.3.1
+      vite:
+        specifier: ^6.0.7
+        version: 6.4.6(@types/node@22.20.5)(jiti@1.21.7)(tsx@4.23.15)
 
   packages/server:
     dependencies:
